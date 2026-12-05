@@ -1,0 +1,6 @@
+{
+  "name": "VeriDoc Ledger",
+  "description": "AI-powered enterprise document intelligence, OCR extraction, deterministic financial validation, and cross-document verification platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
