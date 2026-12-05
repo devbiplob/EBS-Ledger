@@ -98,7 +98,7 @@ export default function App() {
             <ShieldCheck className="w-4 h-4" />
           </div>
           <span className="text-base font-bold tracking-tight text-white whitespace-nowrap">
-            VeriDoc Ledger
+            EBS - Ledger
           </span>
         </div>
 
@@ -144,7 +144,7 @@ export default function App() {
           <div className="fixed inset-0 bg-slate-900/60" onClick={() => setMobileNavOpen(false)} />
           <aside className="relative w-64 bg-slate-900 text-slate-100 flex flex-col h-full z-10">
             <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800">
-              <span className="text-base font-bold text-white">VeriDoc Ledger</span>
+              <span className="text-base font-bold text-white">EBS - Ledger</span>
               <button onClick={() => setMobileNavOpen(false)} className="text-slate-400 p-1">
                 <X className="w-5 h-5" />
               </button>

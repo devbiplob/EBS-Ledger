@@ -42,7 +42,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VeriDoc Ledger server running on http://0.0.0.0:${PORT}`);
+    console.log(`EBS - Ledger server running on http://0.0.0.0:${PORT}`);
   });
 }
 

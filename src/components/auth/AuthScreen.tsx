@@ -63,8 +63,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">VeriDoc Ledger</h1>
-            <p className="text-xs text-slate-500">Document Intelligence & Financial Verification</p>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">EBS - Ledger</h1>
+            <p className="text-xs text-slate-500">AI-Powered Document Intelligence System</p>
           </div>
         </div>
 

@@ -1,6 +1,6 @@
 # AI Prompts, Model Usage & AI-Assisted Development Disclosure
 
-This document fulfills Deliverable #9 for **VeriDoc Ledger**, detailing every AI model, prompt, structured schema, hallucination safeguard, and AI-assisted development practice used in the platform.
+This document fulfills Deliverable #9 for **EBS - Ledger — AI-Powered Document Intelligence System**, detailing every AI model, prompt, structured schema, hallucination safeguard, and AI-assisted development practice used in the platform.
 
 ## 1. Runtime AI Models & Responsibilities
 

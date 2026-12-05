@@ -1,4 +1,4 @@
-# VeriDoc Ledger — AI-Powered Document Intelligence & Financial Verification Platform
+# EBS - Ledger — AI-Powered Document Intelligence System
 
 Enterprise platform for automated ingestion, OCR, Gemini structured extraction, deterministic financial validation, cross-document verification (PDF-to-PDF and PDF-to-Excel), hybrid search, and manual review with immutable audit trails.
 
