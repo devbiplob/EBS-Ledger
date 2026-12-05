@@ -11,6 +11,12 @@ import {
   VerificationResultRecord,
 } from '../types/index.ts';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 let authTokenMemory: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
@@ -36,7 +42,7 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     ...options,
     headers,
   });
@@ -112,7 +118,7 @@ export const api = {
       files.forEach((f) => formData.append('files', f));
 
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/documents/upload');
+      xhr.open('POST', apiUrl('/api/documents/upload'));
       if (authTokenMemory) {
         xhr.setRequestHeader('Authorization', `Bearer ${authTokenMemory}`);
       }

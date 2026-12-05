@@ -17,6 +17,39 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '4mb' }));
 
+  const configuredOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  const isOriginAllowed = (origin: string): boolean => {
+    const clean = origin.replace(/\/+$/, '');
+    if (configuredOrigins.includes('*')) return true;
+    return configuredOrigins.some((pattern) => {
+      if (pattern === clean) return true;
+      if (pattern.startsWith('https://*.')) {
+        const suffix = pattern.slice('https://*'.length);
+        return clean.startsWith('https://') && clean.endsWith(suffix);
+      }
+      return false;
+    });
+  };
+
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin && isOriginAllowed(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', configuredOrigins.includes('*') ? '*' : origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      if (req.method === 'OPTIONS') {
+        res.sendStatus(204);
+        return;
+      }
+    }
+    next();
+  });
+
   app.use('/api', apiRouter);
 
   // Centralized API error handler

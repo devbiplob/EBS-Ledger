@@ -1,6 +1,6 @@
 # Evaluation Report (Measured Automated Test Results)
 
-Generated: 2026-12-05T13:28:20.296Z
+Generated: 2026-12-05T15:46:54.941Z
 
 ## Summary Metrics
 - Total Test Cases Executed: 9
@@ -8,22 +8,22 @@ Generated: 2026-12-05T13:28:20.296Z
 - Failed: 0
 - Document & Pipeline Success Rate: 100.0%
 - Failure Rate: 0.0%
-- Total Execution Time: 4699 ms
-- Average Case Duration: 522.1 ms
+- Total Execution Time: 4311 ms
+- Average Case Duration: 479.0 ms
 - Live Gemini Field-Level Accuracy: Not executed in offline test environment (`GEMINI_API_KEY` not set).
 
 ## Test Case Breakdown
 | Test Case | Status | Duration (ms) | Measured Detail |
 | :--- | :--- | ---: | :--- |
-| Digital PDF Multi-Page Extraction | PASS | 1511 | Extracted 2 pages cleanly |
-| Corrupted File Rejection | PASS | 64 | Rejected invalid PDF signature: File does not contain a valid PDF header (%PDF-). |
-| PNG Image Preprocessing & Tesseract OCR | PASS | 1965 | OCR confidence=94% |
-| Multi-Page TIFF Frame OCR | PASS | 688 | Processed 1 TIFF frame(s), conf=93% |
-| Multi-Sheet XLSX Parsing | PASS | 29 | Parsed 2 sheets, 2 invoice rows |
-| CSV Tabular Parsing | PASS | 10 | Parsed 1 CSV row cleanly |
-| Financial Validation & Duplicate Invoice Rules | PASS | 6 | Detected +50 mismatch, duplicate invoice, PDF-PDF diff, and PDF-Excel diff |
-| REST API Endpoints, Auth, Manual Corrections & Search | PASS | 192 | Health 200, 401 guard, Login, Search (2 hits), Correction audit, Reprocess 202 & Delete 200 passed |
-| Large Multi-Page PDF Streaming (250 Pages) | PASS | 234 | Streamed 250 pages via 2 range-reads (83.7 KB) in 222ms (1126.1 pages/s, heap delta -2.8 MB) |
+| Digital PDF Multi-Page Extraction | PASS | 1186 | Extracted 2 pages cleanly |
+| Corrupted File Rejection | PASS | 0 | Rejected invalid PDF signature: File does not contain a valid PDF header (%PDF-). |
+| PNG Image Preprocessing & Tesseract OCR | PASS | 1901 | OCR confidence=94% |
+| Multi-Page TIFF Frame OCR | PASS | 716 | Processed 1 TIFF frame(s), conf=93% |
+| Multi-Sheet XLSX Parsing | PASS | 32 | Parsed 2 sheets, 2 invoice rows |
+| CSV Tabular Parsing | PASS | 9 | Parsed 1 CSV row cleanly |
+| Financial Validation & Duplicate Invoice Rules | PASS | 5 | Detected +50 mismatch, duplicate invoice, PDF-PDF diff, and PDF-Excel diff |
+| REST API Endpoints, Auth, Manual Corrections & Search | PASS | 211 | Health 200, 401 guard, Login, Search (2 hits), Correction audit, Reprocess 202 & Delete 200 passed |
+| Large Multi-Page PDF Streaming (250 Pages) | PASS | 251 | Streamed 250 pages via 2 range-reads (83.7 KB) in 241ms (1037.3 pages/s, heap delta -3.3 MB) |
 
 ## Notes on Measurement Integrity
 - All metrics above are measured directly from automated test runs with zero fabricated percentages.

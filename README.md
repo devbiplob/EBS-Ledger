@@ -43,3 +43,13 @@ In the live runtime (`server.ts`), persistence uses an embedded 12-table normali
    npm test
    ```
    Results are written to `docs/EVALUATION_REPORT.md`.
+
+## Split Deployment (Vercel Frontend + Render Backend)
+
+- **Backend on Render (Web Service, Node 22+)**:
+  - Build Command: `npm install && npm run build`
+  - Start Command: `npm start`
+  - Environment Variables: `NODE_ENV=production`, `GEMINI_API_KEY`, `ADMIN_PASSCODE`, `SESSION_SECRET`, and `CORS_ORIGIN=https://<your-vercel-domain>` (or `https://*.vercel.app`).
+- **Frontend on Vercel**:
+  - Framework Preset: `Vite` (`npm run build`, output `dist`)
+  - Environment Variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
