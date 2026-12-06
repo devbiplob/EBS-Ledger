@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import { ensureStorageDirectories } from './src/server/config/env.ts';
 import { getDb } from './src/server/db/index.ts';
 import { apiRouter } from './src/server/routes/api.ts';
@@ -52,6 +51,11 @@ async function startServer() {
 
   app.use('/api', apiRouter);
 
+  // Return JSON 404 for unmatched /api routes instead of falling through to SPA HTML
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   // Centralized API error handler
   app.use('/api', (err: Error, _req: Request, res: Response, _next: NextFunction) => {
     console.error('API Error:', err.message);
@@ -65,8 +69,17 @@ async function startServer() {
       app.get('*', (_req, res) => {
         res.sendFile(path.join(distDir, 'index.html'));
       });
+    } else {
+      app.get('/', (_req, res) => {
+        res.json({
+          service: 'EBS - Ledger API',
+          status: 'running',
+          health: '/api/health',
+        });
+      });
     }
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
