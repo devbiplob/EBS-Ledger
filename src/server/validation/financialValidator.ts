@@ -28,7 +28,7 @@ function roundMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-export function validateInvoiceDeterministically(input: ValidationInput): ValidationOutcome {
+export async function validateInvoiceDeterministically(input: ValidationInput): Promise<ValidationOutcome> {
   const tolerance = input.roundingTolerance ?? 0.02;
   const errors: Array<Omit<ValidationErrorRecord, 'created_at'>> = [];
 
@@ -245,25 +245,24 @@ export function validateInvoiceDeterministically(input: ValidationInput): Valida
 
   // 9. Duplicate invoice detection across different documents
   if (input.invoice_number && input.invoice_number.trim()) {
-    const db = getDb();
+    const db = await getDb();
     const normalizedInv = input.invoice_number.trim().toLowerCase();
     const normalizedSupplier = (input.supplier_name || '').trim().toLowerCase();
 
-    const duplicates = db
-      .prepare(
-        `SELECT i.id, i.document_id, i.invoice_number, i.supplier_name, d.original_filename
-         FROM invoices i
-         JOIN documents d ON d.id = i.document_id
-         WHERE LOWER(TRIM(i.invoice_number)) = ?
-           AND i.document_id != ?`
-      )
-      .all(normalizedInv, input.documentId) as Array<{
+    const duplicates = await db.queryAll<{
       id: string;
       document_id: string;
       invoice_number: string;
       supplier_name: string | null;
       original_filename: string;
-    }>;
+    }>(
+      `SELECT i.id, i.document_id, i.invoice_number, i.supplier_name, d.original_filename
+       FROM invoices i
+       JOIN documents d ON d.id = i.document_id
+       WHERE LOWER(TRIM(i.invoice_number)) = ?
+         AND i.document_id != ?`,
+      [normalizedInv, input.documentId]
+    );
 
     const matchingDup = duplicates.find((dup) => {
       const dupSupp = (dup.supplier_name || '').trim().toLowerCase();

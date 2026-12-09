@@ -72,38 +72,40 @@ export function verifyAuthToken(token: string): TokenPayload | null {
   }
 }
 
-export function hasAnyAdminUser(): boolean {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT COUNT(*) as count FROM users WHERE role = 'admin'")
-    .get() as { count: number };
-  return row.count > 0;
+export async function hasAnyAdminUser(): Promise<boolean> {
+  const db = await getDb();
+  const row = await db.queryOne<{ count: string | number }>(
+    "SELECT COUNT(*) as count FROM users WHERE role = 'admin'"
+  );
+  return Number(row?.count ?? 0) > 0;
 }
 
-export function ensureEnvDemoReviewer(): void {
+export async function ensureEnvDemoReviewer(): Promise<void> {
   const demoEmail = process.env.DEMO_USER_EMAIL?.trim().toLowerCase();
   const demoPassword = process.env.DEMO_USER_PASSWORD?.trim();
   if (!demoEmail || !demoEmail.includes('@') || !demoPassword || demoPassword.length < 8) {
     return;
   }
 
-  const db = getDb();
-  const existing = db
-    .prepare('SELECT id, role FROM users WHERE email = ?')
-    .get(demoEmail) as { id: string; role: UserRole } | undefined;
+  const db = await getDb();
+  const existing = await db.queryOne<{ id: string; role: UserRole }>(
+    'SELECT id, role FROM users WHERE email = ?',
+    [demoEmail]
+  );
 
   const passwordHash = hashPassword(demoPassword);
   if (!existing) {
-    db.prepare(
+    await db.execute(
       `INSERT INTO users (id, email, password_hash, full_name, role)
-       VALUES (?, ?, ?, ?, 'reviewer')`
-    ).run(crypto.randomUUID(), demoEmail, passwordHash, 'Client Reviewer');
+       VALUES (?, ?, ?, ?, 'reviewer')`,
+      [crypto.randomUUID(), demoEmail, passwordHash, 'Client Reviewer']
+    );
   } else if (existing.role === 'reviewer') {
-    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, existing.id);
+    await db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, existing.id]);
   }
 }
 
-export function requireAuth(req: AuthRequest, res: Response, next: NextFunction): void {
+export async function requireAuth(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     res.status(401).json({ error: 'Authentication required. Please sign in.' });
@@ -116,18 +118,23 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
     return;
   }
 
-  const db = getDb();
-  const user = db
-    .prepare('SELECT id, email, full_name, role, created_at FROM users WHERE id = ?')
-    .get(payload.sub) as AuthUser | undefined;
+  try {
+    const db = await getDb();
+    const user = await db.queryOne<AuthUser>(
+      'SELECT id, email, full_name, role, created_at FROM users WHERE id = ?',
+      [payload.sub]
+    );
 
-  if (!user) {
-    res.status(401).json({ error: 'User account not found.' });
-    return;
+    if (!user) {
+      res.status(401).json({ error: 'User account not found.' });
+      return;
+    }
+
+    req.user = user;
+    next();
+  } catch (err) {
+    next(err);
   }
-
-  req.user = user;
-  next();
 }
 
 export function requireRole(allowedRoles: UserRole[]) {

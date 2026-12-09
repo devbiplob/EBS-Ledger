@@ -85,7 +85,7 @@ export async function executeHybridSearch(input: SearchQueryInput): Promise<{
   results: SearchResultItem[];
   applied_filters: Record<string, unknown>;
 }> {
-  const db = getDb();
+  const db = await getDb();
   const mode = input.mode || 'hybrid';
 
   const nlFilters =
@@ -196,7 +196,7 @@ export async function executeHybridSearch(input: SearchQueryInput): Promise<{
     LIMIT 100
   `;
 
-  const candidates = db.prepare(sql).all(...params) as Array<Record<string, unknown>>;
+  const candidates = await db.queryAll<Record<string, unknown>>(sql, params);
 
   let results: SearchResultItem[] = candidates.map((row) => ({
     document_id: String(row.document_id),
@@ -232,9 +232,11 @@ export async function executeHybridSearch(input: SearchQueryInput): Promise<{
 
     const docIds = results.map((r) => r.document_id);
     if (docIds.length > 0 && queryVector) {
-      const embRows = db
-        .prepare('SELECT document_id, chunk_text, embedding_json FROM document_embeddings')
-        .all() as Array<{ document_id: string; chunk_text: string; embedding_json: string }>;
+      const embRows = await db.queryAll<{
+        document_id: string;
+        chunk_text: string;
+        embedding_json: string;
+      }>('SELECT document_id, chunk_text, embedding_json FROM document_embeddings');
 
       const bestByDoc = new Map<string, { score: number; snippet: string }>();
       for (const emb of embRows) {
@@ -271,9 +273,10 @@ export async function executeHybridSearch(input: SearchQueryInput): Promise<{
 
       if (tokens.length > 0) {
         for (const r of results) {
-          const textRows = db
-            .prepare('SELECT raw_text FROM extracted_text WHERE document_id = ? LIMIT 3')
-            .all(r.document_id) as Array<{ raw_text: string }>;
+          const textRows = await db.queryAll<{ raw_text: string }>(
+            'SELECT raw_text FROM extracted_text WHERE document_id = ? LIMIT 3',
+            [r.document_id]
+          );
           const combined = [
             r.original_filename,
             r.invoice_number,

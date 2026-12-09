@@ -11,8 +11,9 @@ const PORT = Number(process.env.PORT) || 3000;
 
 async function startServer() {
   ensureStorageDirectories();
-  getDb();
-  ensureEnvDemoReviewer();
+  const db = await getDb();
+  await ensureEnvDemoReviewer();
+  console.log(`Database engine ready: ${db.isPostgres ? 'PostgreSQL' : 'SQLite'}`);
 
   const app = express();
   app.set('trust proxy', 1);

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, UserPlus, Eye, EyeOff } from 'lucide-react';
+import { Save, UserPlus, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { api } from '../../services/api.ts';
 import { AuthUser, UserRole } from '../../types/index.ts';
 import { StatusLabel } from '../common/StatusLabel.tsx';
@@ -24,6 +24,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser }) => {
     role: 'reviewer' as UserRole,
   });
   const [showNewUserPassword, setShowNewUserPassword] = useState(false);
+  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +76,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser }) => {
       setUsers(Array.isArray(u?.users) ? u.users : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create user.');
+    }
+  };
+
+  const handleDeleteUser = async (id: string) => {
+    setDeletingUserId(id);
+    setError(null);
+    setMessage(null);
+    try {
+      await api.deleteUser(id);
+      setConfirmDeleteUserId(null);
+      setMessage('User account removed.');
+      const u = await api.listUsers();
+      setUsers(Array.isArray(u?.users) ? u.users : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove user.');
+    } finally {
+      setDeletingUserId(null);
     }
   };
 
@@ -254,6 +273,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser }) => {
                   <th className="py-2 px-3">Email</th>
                   <th className="py-2 px-3">Role</th>
                   <th className="py-2 px-3">Created</th>
+                  <th className="py-2 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -263,6 +283,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser }) => {
                     <td className="py-2 px-3 font-mono text-slate-600">{u.email}</td>
                     <td className="py-2 px-3 capitalize text-slate-700">{u.role}</td>
                     <td className="py-2 px-3 font-mono text-slate-500">{u.created_at}</td>
+                    <td className="py-2 px-3 text-right">
+                      {u.id === currentUser.id ? (
+                        <span className="text-[11px] text-slate-400">Active session</span>
+                      ) : confirmDeleteUserId === u.id ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={deletingUserId === u.id}
+                            onClick={() => handleDeleteUser(u.id)}
+                            className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 rounded cursor-pointer disabled:opacity-50"
+                          >
+                            {deletingUserId === u.id ? 'Removing...' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUserId(null)}
+                            className="px-2 py-1 text-[11px] text-slate-600 hover:text-slate-900 border border-slate-200 rounded cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteUserId(u.id)}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-red-600 hover:text-red-800 hover:bg-red-50 rounded cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

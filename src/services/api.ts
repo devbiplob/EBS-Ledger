@@ -100,6 +100,11 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  deleteUser: (id: string) =>
+    apiFetch<{ deleted: boolean; id: string; email: string }>(`/api/auth/users/${id}`, {
+      method: 'DELETE',
+    }),
+
   getDashboardStats: () => apiFetch<DashboardStats>('/api/dashboard/stats'),
 
   uploadDocuments: (files: File[], onProgress?: (pct: number) => void) =>

@@ -103,7 +103,7 @@ interface TestMetric {
 
 async function runSuite() {
   ensureStorageDirectories();
-  const db = getDb();
+  const db = await getDb();
   const results: TestMetric[] = [];
 
   const recordTest = async (name: string, fn: () => Promise<string> | string) => {
@@ -218,7 +218,7 @@ async function runSuite() {
 
     // 7. Deterministic Financial Validation & Duplicate Detection
     let seededDoc2Id = '';
-    await recordTest('Financial Validation & Duplicate Invoice Rules', () => {
+    await recordTest('Financial Validation & Duplicate Invoice Rules', async () => {
       const userId = crypto.randomUUID();
       const docId1 = crypto.randomUUID();
       const invId1 = crypto.randomUUID();
@@ -226,11 +226,20 @@ async function runSuite() {
       const invId2 = crypto.randomUUID();
       seededDoc2Id = docId2;
 
-      db.prepare("INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, 'qa@test.local', 'h', 'QA', 'admin')").run(userId);
-      db.prepare("INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'inv1.pdf', ?, 'application/pdf', '.pdf', 100, 'hash1', 'Completed')").run(docId1, userId, pdfPath);
-      db.prepare("INSERT INTO invoices (id, document_id, invoice_number, invoice_date, supplier_name, customer_name, subtotal, tax, total, currency) VALUES (?, ?, 'INV-2026-101', '2026-12-01', 'ABC Technologies', 'XYZ Corp', 1000, 150, 1150, 'USD')").run(invId1, docId1);
+      await db.execute(
+        "INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, 'qa@test.local', 'h', 'QA', 'admin')",
+        [userId]
+      );
+      await db.execute(
+        "INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'inv1.pdf', ?, 'application/pdf', '.pdf', 100, 'hash1', 'Completed')",
+        [docId1, userId, pdfPath]
+      );
+      await db.execute(
+        "INSERT INTO invoices (id, document_id, invoice_number, invoice_date, supplier_name, customer_name, subtotal, tax, total, currency) VALUES (?, ?, 'INV-2026-101', '2026-12-01', 'ABC Technologies', 'XYZ Corp', 1000, 150, 1150, 'USD')",
+        [invId1, docId1]
+      );
 
-      const passOutcome = validateInvoiceDeterministically({
+      const passOutcome = await validateInvoiceDeterministically({
         documentId: docId1,
         invoiceId: invId1,
         invoice_number: 'INV-2026-101',
@@ -246,10 +255,16 @@ async function runSuite() {
       assert.equal(passOutcome.validationStatus, 'passed');
 
       // Mismatch + Duplicate check on second document
-      db.prepare("INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'inv1-copy.pdf', ?, 'application/pdf', '.pdf', 100, 'hash2', 'Manual Review Required')").run(docId2, userId, pdfPath);
-      db.prepare("INSERT INTO invoices (id, document_id, invoice_number, invoice_date, supplier_name, customer_name, subtotal, tax, total, currency) VALUES (?, ?, 'INV-2026-101', '2026-12-01', 'ABC Technologies', 'XYZ Corp', 1000, 150, 1200, 'USD')").run(invId2, docId2);
+      await db.execute(
+        "INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'inv1-copy.pdf', ?, 'application/pdf', '.pdf', 100, 'hash2', 'Manual Review Required')",
+        [docId2, userId, pdfPath]
+      );
+      await db.execute(
+        "INSERT INTO invoices (id, document_id, invoice_number, invoice_date, supplier_name, customer_name, subtotal, tax, total, currency) VALUES (?, ?, 'INV-2026-101', '2026-12-01', 'ABC Technologies', 'XYZ Corp', 1000, 150, 1200, 'USD')",
+        [invId2, docId2]
+      );
 
-      const failOutcome = validateInvoiceDeterministically({
+      const failOutcome = await validateInvoiceDeterministically({
         documentId: docId2,
         invoiceId: invId2,
         invoice_number: 'INV-2026-101',
@@ -268,13 +283,16 @@ async function runSuite() {
       assert.ok(failOutcome.errors.some((e) => e.rule_code === 'DUPLICATE_INVOICE'));
 
       // 8. PDF-to-PDF Cross Verification
-      const pdfPdf = verifyPdfToPdf([docId1, docId2]);
+      const pdfPdf = await verifyPdfToPdf([docId1, docId2]);
       assert.equal(pdfPdf.overall_status, 'requires_review');
       assert.equal(pdfPdf.comparisons[0].fields.total.difference, 50);
 
       // 9. PDF-to-Excel Cross Verification
       const excelDocId = crypto.randomUUID();
-      db.prepare("INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'ledger.xlsx', ?, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xlsx', 100, 'hash3', 'Completed')").run(excelDocId, userId, xlsxPath);
+      await db.execute(
+        "INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'ledger.xlsx', ?, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.xlsx', 100, 'hash3', 'Completed')",
+        [excelDocId, userId, xlsxPath]
+      );
       const sheetPayload = JSON.stringify([
         {
           sheetName: 'Invoices',
@@ -284,9 +302,12 @@ async function runSuite() {
           ],
         },
       ]);
-      db.prepare("INSERT INTO extracted_text (id, document_id, page_number, raw_text, structured_sheets_json, char_count) VALUES (?, ?, 1, 'excel', ?, 5)").run(crypto.randomUUID(), excelDocId, sheetPayload);
+      await db.execute(
+        "INSERT INTO extracted_text (id, document_id, page_number, raw_text, structured_sheets_json, char_count) VALUES (?, ?, 1, 'excel', ?, 5)",
+        [crypto.randomUUID(), excelDocId, sheetPayload]
+      );
 
-      const pdfExcel = verifyPdfToExcel([docId1], excelDocId);
+      const pdfExcel = await verifyPdfToExcel([docId1], excelDocId);
       assert.equal(pdfExcel.overall_status, 'requires_review');
       assert.equal(pdfExcel.comparisons[0].fields.total.status, 'mismatch');
       assert.equal(pdfExcel.comparisons[0].fields.total.difference, 50);
@@ -298,13 +319,13 @@ async function runSuite() {
     // 10. REST API Integration + Auth + Manual Correction Audit Trail + Search
     await recordTest('REST API Endpoints, Auth, Manual Corrections & Search', async () => {
       const { hashPassword } = await import('../src/server/middleware/auth.ts');
-      db.prepare('INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)').run(
+      await db.execute('INSERT INTO users (id, email, password_hash, full_name, role) VALUES (?, ?, ?, ?, ?)', [
         crypto.randomUUID(),
         'realadmin@test.local',
         hashPassword('StrongPass123!'),
         'Real Admin',
-        'admin'
-      );
+        'admin',
+      ]);
 
       const app = express();
       app.use(express.json());
@@ -373,12 +394,32 @@ async function runSuite() {
         });
         assert.equal(statusRes.status, 200);
 
+        // Create and delete RBAC user check
+        const createUserRes = await fetch(`${base}/auth/users`, {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            email: 'temp-reviewer@test.local',
+            full_name: 'Temp Reviewer',
+            password: 'ReviewerPass123!',
+            role: 'reviewer',
+          }),
+        });
+        assert.equal(createUserRes.status, 201);
+        const createdUserJson = (await createUserRes.json()) as { user: { id: string } };
+        const delUserRes = await fetch(`${base}/auth/users/${createdUserJson.user.id}`, {
+          method: 'DELETE',
+          headers: authHeaders,
+        });
+        assert.equal(delUserRes.status, 200);
+
         // Delete document endpoint check
         const throwawayId = crypto.randomUUID();
-        const uploaderRow = db.prepare('SELECT id FROM users LIMIT 1').get() as { id: string };
-        db.prepare(
-          "INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'delete-me.pdf', ?, 'application/pdf', '.pdf', 100, 'hash-del', 'Completed')"
-        ).run(throwawayId, uploaderRow.id, pdfPath);
+        const uploaderRow = (await db.queryOne<{ id: string }>('SELECT id FROM users LIMIT 1'))!;
+        await db.execute(
+          "INSERT INTO documents (id, uploaded_by, original_filename, storage_path, mime_type, file_extension, file_size_bytes, sha256_hash, status) VALUES (?, ?, 'delete-me.pdf', ?, 'application/pdf', '.pdf', 100, 'hash-del', 'Completed')",
+          [throwawayId, uploaderRow.id, pdfPath]
+        );
 
         const delRes = await fetch(`${base}/documents/${throwawayId}`, {
           method: 'DELETE',
@@ -396,7 +437,7 @@ async function runSuite() {
         const sha = await computeFileSha256(pdfPath);
         assert.equal(sha.length, 64);
 
-        return `Health 200, 401 guard, Login, Search (${searchRes.results.length} hits), Correction audit, Reprocess 202 & Delete 200 passed`;
+        return `Health 200, 401 guard, Login, RBAC CRUD, Search (${searchRes.results.length} hits), Correction audit, Reprocess 202 & Delete 200 passed`;
       } finally {
         server.close();
       }
@@ -556,7 +597,7 @@ async function runSuite() {
     }
   } finally {
     await terminateOcrWorker().catch(() => {});
-    closeDb();
+    await closeDb();
     [pdfPath, pngPath, tiffPath, xlsxPath, csvPath, corruptPdfPath].forEach((p) => {
       if (fs.existsSync(p)) fs.unlinkSync(p);
     });

@@ -79,17 +79,19 @@ function compareNumericField(
   };
 }
 
-function loadInvoiceForDocument(documentId: string): InvoiceRecord | null {
-  const db = getDb();
-  const row = db
-    .prepare('SELECT * FROM invoices WHERE document_id = ? ORDER BY created_at DESC LIMIT 1')
-    .get(documentId) as Record<string, unknown> | undefined;
+async function loadInvoiceForDocument(documentId: string): Promise<InvoiceRecord | null> {
+  const db = await getDb();
+  const row = await db.queryOne<Record<string, unknown>>(
+    'SELECT * FROM invoices WHERE document_id = ? ORDER BY created_at DESC LIMIT 1',
+    [documentId]
+  );
 
   if (!row) return null;
 
-  const lineItems = db
-    .prepare('SELECT * FROM invoice_line_items WHERE invoice_id = ? ORDER BY line_index ASC')
-    .all(row.id as string) as unknown as InvoiceLineItem[];
+  const lineItems = await db.queryAll<InvoiceLineItem>(
+    'SELECT * FROM invoice_line_items WHERE invoice_id = ? ORDER BY line_index ASC',
+    [row.id as string]
+  );
 
   return {
     id: row.id as string,
@@ -141,13 +143,12 @@ function mapSpreadsheetRow(row: Record<string, unknown>): NormalizedLedgerRow {
   };
 }
 
-function loadSpreadsheetLedgerRows(documentId: string): NormalizedLedgerRow[] {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      'SELECT structured_sheets_json FROM extracted_text WHERE document_id = ? AND structured_sheets_json IS NOT NULL'
-    )
-    .all(documentId) as Array<{ structured_sheets_json: string }>;
+async function loadSpreadsheetLedgerRows(documentId: string): Promise<NormalizedLedgerRow[]> {
+  const db = await getDb();
+  const rows = await db.queryAll<{ structured_sheets_json: string }>(
+    'SELECT structured_sheets_json FROM extracted_text WHERE document_id = ? AND structured_sheets_json IS NOT NULL',
+    [documentId]
+  );
 
   const ledgerRows: NormalizedLedgerRow[] = [];
   for (const r of rows) {
@@ -171,15 +172,15 @@ function loadSpreadsheetLedgerRows(documentId: string): NormalizedLedgerRow[] {
   return ledgerRows;
 }
 
-export function verifyPdfToPdf(documentIds: string[]): VerificationResultRecord {
+export async function verifyPdfToPdf(documentIds: string[]): Promise<VerificationResultRecord> {
   if (documentIds.length < 2) {
     throw new Error('PDF-to-PDF verification requires at least 2 PDF documents.');
   }
 
-  const db = getDb();
-  const tolerance = getAppPreferences().roundingTolerance;
+  const db = await getDb();
+  const tolerance = (await getAppPreferences()).roundingTolerance;
   const primaryId = documentIds[0];
-  const primaryInv = loadInvoiceForDocument(primaryId);
+  const primaryInv = await loadInvoiceForDocument(primaryId);
   if (!primaryInv) {
     throw new Error(`No extracted invoice found for primary document ${primaryId}.`);
   }
@@ -188,7 +189,7 @@ export function verifyPdfToPdf(documentIds: string[]): VerificationResultRecord 
 
   for (let i = 1; i < documentIds.length; i++) {
     const secondaryId = documentIds[i];
-    const secondaryInv = loadInvoiceForDocument(secondaryId);
+    const secondaryInv = await loadInvoiceForDocument(secondaryId);
     if (!secondaryInv) {
       comparisons.push({
         invoice_number: primaryInv.invoice_number || 'UNKNOWN',
@@ -264,36 +265,37 @@ export function verifyPdfToPdf(documentIds: string[]): VerificationResultRecord 
     missing_count: missingCount,
   };
 
-  db.prepare(
+  await db.execute(
     `INSERT INTO verification_results (
       id, comparison_type, primary_document_id, secondary_document_id,
       invoice_number, overall_status, comparisons_json, summary_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    'PDF_TO_PDF',
-    primaryId,
-    documentIds[1],
-    primaryInv.invoice_number,
-    overallStatus,
-    JSON.stringify(comparisons),
-    JSON.stringify(summary)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      'PDF_TO_PDF',
+      primaryId,
+      documentIds[1],
+      primaryInv.invoice_number,
+      overallStatus,
+      JSON.stringify(comparisons),
+      JSON.stringify(summary),
+    ]
   );
 
-  return getVerificationResultById(id)!;
+  return (await getVerificationResultById(id))!;
 }
 
-export function verifyPdfToExcel(
+export async function verifyPdfToExcel(
   pdfDocumentIds: string[],
   excelDocumentId: string
-): VerificationResultRecord {
+): Promise<VerificationResultRecord> {
   if (pdfDocumentIds.length === 0) {
     throw new Error('At least one PDF document is required for PDF-to-Excel verification.');
   }
 
-  const db = getDb();
-  const tolerance = getAppPreferences().roundingTolerance;
-  const excelRows = loadSpreadsheetLedgerRows(excelDocumentId);
+  const db = await getDb();
+  const tolerance = (await getAppPreferences()).roundingTolerance;
+  const excelRows = await loadSpreadsheetLedgerRows(excelDocumentId);
 
   if (excelRows.length === 0) {
     throw new Error('Selected Excel/CSV document contains no recognizable invoice rows.');
@@ -312,7 +314,7 @@ export function verifyPdfToExcel(
   }
 
   for (const pdfId of pdfDocumentIds) {
-    const pdfInv = loadInvoiceForDocument(pdfId);
+    const pdfInv = await loadInvoiceForDocument(pdfId);
     if (!pdfInv) continue;
 
     const invKey = (pdfInv.invoice_number || '').trim().toLowerCase();
@@ -416,36 +418,36 @@ export function verifyPdfToExcel(
     missing_count: missingCount,
   };
 
-  db.prepare(
+  await db.execute(
     `INSERT INTO verification_results (
       id, comparison_type, primary_document_id, secondary_document_id,
       invoice_number, overall_status, comparisons_json, summary_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    'PDF_TO_EXCEL',
-    pdfDocumentIds[0],
-    excelDocumentId,
-    comparisons[0]?.invoice_number ?? null,
-    overallStatus,
-    JSON.stringify(comparisons),
-    JSON.stringify(summary)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      'PDF_TO_EXCEL',
+      pdfDocumentIds[0],
+      excelDocumentId,
+      comparisons[0]?.invoice_number ?? null,
+      overallStatus,
+      JSON.stringify(comparisons),
+      JSON.stringify(summary),
+    ]
   );
 
-  return getVerificationResultById(id)!;
+  return (await getVerificationResultById(id))!;
 }
 
-export function getVerificationResultById(id: string): VerificationResultRecord | null {
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT v.*, d1.original_filename as primary_filename, d2.original_filename as secondary_filename
-       FROM verification_results v
-       LEFT JOIN documents d1 ON d1.id = v.primary_document_id
-       LEFT JOIN documents d2 ON d2.id = v.secondary_document_id
-       WHERE v.id = ?`
-    )
-    .get(id) as Record<string, unknown> | undefined;
+export async function getVerificationResultById(id: string): Promise<VerificationResultRecord | null> {
+  const db = await getDb();
+  const row = await db.queryOne<Record<string, unknown>>(
+    `SELECT v.*, d1.original_filename as primary_filename, d2.original_filename as secondary_filename
+     FROM verification_results v
+     LEFT JOIN documents d1 ON d1.id = v.primary_document_id
+     LEFT JOIN documents d2 ON d2.id = v.secondary_document_id
+     WHERE v.id = ?`,
+    [id]
+  );
 
   if (!row) return null;
 
@@ -464,18 +466,16 @@ export function getVerificationResultById(id: string): VerificationResultRecord 
   };
 }
 
-export function listVerificationResults(): VerificationResultRecord[] {
-  const db = getDb();
-  const rows = db
-    .prepare(
-      `SELECT v.*, d1.original_filename as primary_filename, d2.original_filename as secondary_filename
-       FROM verification_results v
-       LEFT JOIN documents d1 ON d1.id = v.primary_document_id
-       LEFT JOIN documents d2 ON d2.id = v.secondary_document_id
-       ORDER BY v.created_at DESC
-       LIMIT 100`
-    )
-    .all() as Array<Record<string, unknown>>;
+export async function listVerificationResults(): Promise<VerificationResultRecord[]> {
+  const db = await getDb();
+  const rows = await db.queryAll<Record<string, unknown>>(
+    `SELECT v.*, d1.original_filename as primary_filename, d2.original_filename as secondary_filename
+     FROM verification_results v
+     LEFT JOIN documents d1 ON d1.id = v.primary_document_id
+     LEFT JOIN documents d2 ON d2.id = v.secondary_document_id
+     ORDER BY v.created_at DESC
+     LIMIT 100`
+  );
 
   return rows.map((row) => ({
     id: String(row.id),
