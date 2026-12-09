@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, UserPlus } from 'lucide-react';
+import { Save, UserPlus, Eye, EyeOff } from 'lucide-react';
 import { api } from '../../services/api.ts';
 import { AuthUser, UserRole } from '../../types/index.ts';
 import { StatusLabel } from '../common/StatusLabel.tsx';
@@ -23,6 +23,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser }) => {
     password: '',
     role: 'reviewer' as UserRole,
   });
+  const [showNewUserPassword, setShowNewUserPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -207,15 +208,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ currentUser }) => {
               onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
               className="px-3 py-2 border border-slate-300 rounded-lg"
             />
-            <input
-              required
-              type="password"
-              minLength={8}
-              placeholder="Password (min 8)"
-              value={newUser.password}
-              onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-lg"
-            />
+            <div className="relative">
+              <input
+                required
+                type={showNewUserPassword ? 'text' : 'password'}
+                minLength={8}
+                placeholder="Password (min 8)"
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                className="w-full px-3 py-2 pr-9 border border-slate-300 rounded-lg"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewUserPassword((prev) => !prev)}
+                aria-label={showNewUserPassword ? 'Hide password' : 'Show password'}
+                title={showNewUserPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-2 p-0.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                {showNewUserPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              </button>
+            </div>
             <select
               value={newUser.role}
               onChange={(e) => setNewUser({ ...newUser, role: e.target.value as UserRole })}
