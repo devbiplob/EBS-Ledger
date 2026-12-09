@@ -310,9 +310,16 @@ async function initializeExecutor(): Promise<DbExecutor> {
       databaseUrl.includes('sslmode=disable');
 
     // Strip sslmode from URL if present so explicit ssl option controls TLS consistently
-    const cleanUrl = databaseUrl.replace(/([?&])sslmode=[^&]*&?/i, (_m, sep: string) =>
-      sep === '?' ? '?' : ''
-    ).replace(/[?&]$/, '');
+    let cleanUrl = databaseUrl;
+    try {
+      const parsed = new URL(databaseUrl);
+      parsed.searchParams.delete('sslmode');
+      cleanUrl = parsed.toString();
+    } catch {
+      cleanUrl = databaseUrl
+        .replace(/([?&])sslmode=[^&]*&?/i, (_m, sep: string) => (sep === '?' ? '?' : '&'))
+        .replace(/[?&]$/, '');
+    }
 
     const pool = new Pool({
       connectionString: cleanUrl,

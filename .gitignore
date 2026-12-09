@@ -8,3 +8,4 @@ eng.traineddata
 *.log
 .env*
 !.env.example
+.neon
