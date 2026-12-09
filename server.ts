@@ -7,6 +7,7 @@ import path from 'path';
 import { ensureStorageDirectories } from './src/server/config/env.ts';
 import { getDb } from './src/server/db/index.ts';
 import { ensureEnvDemoReviewer } from './src/server/middleware/auth.ts';
+import { resumeInterruptedJobs } from './src/server/queue/jobQueue.ts';
 import { apiRouter } from './src/server/routes/api.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -15,6 +16,7 @@ async function startServer() {
   ensureStorageDirectories();
   const db = await getDb();
   await ensureEnvDemoReviewer();
+  await resumeInterruptedJobs();
   console.log(`Database engine ready: ${db.isPostgres ? 'PostgreSQL' : 'SQLite'}`);
 
   const app = express();

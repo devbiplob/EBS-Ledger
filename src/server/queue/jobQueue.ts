@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import fs from 'fs';
 import { getAppPreferences, getDb } from '../db/index.ts';
 import { processPdfFile } from '../pipelines/pdfPipeline.ts';
 import { processImageFile } from '../pipelines/ocrPipeline.ts';
@@ -74,49 +75,81 @@ async function pumpQueue(): Promise<void> {
   }
 }
 
+export async function resumeInterruptedJobs(): Promise<void> {
+  const db = await getDb();
+  const stuckDocs = await db.queryAll<{ id: string; storage_path: string }>(
+    `SELECT id, storage_path FROM documents WHERE status IN ('Uploaded', 'Queued', 'Processing')`
+  );
+
+  for (const doc of stuckDocs) {
+    await db.execute(
+      `UPDATE processing_jobs
+       SET status = 'failed', error_message = 'Interrupted by server restart.', completed_at = CURRENT_TIMESTAMP
+       WHERE document_id = ? AND status IN ('queued', 'running', 'retrying')`,
+      [doc.id]
+    );
+
+    if (doc.storage_path && fs.existsSync(doc.storage_path)) {
+      await enqueueDocumentJob(doc.id, 'reprocess');
+    } else {
+      await db.execute(
+        `UPDATE documents
+         SET status = 'Failed',
+             error_summary = 'Source file missing from ephemeral disk after server restart. Please re-upload.',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [doc.id]
+      );
+    }
+  }
+}
+
 async function executeJob(item: QueuedJobItem): Promise<void> {
   const db = await getDb();
-  const prefs = await getAppPreferences();
-  const doc = await db.queryOne<Record<string, unknown>>(
-    'SELECT * FROM documents WHERE id = ?',
-    [item.documentId]
-  );
-
-  if (!doc) return;
-
-  const jobRow = await db.queryOne<{ attempt_count: number; max_attempts: number }>(
-    'SELECT attempt_count, max_attempts FROM processing_jobs WHERE id = ?',
-    [item.jobId]
-  );
-
-  const attempt = Number(jobRow?.attempt_count ?? 0) + 1;
-  const maxAttempts = Number(jobRow?.max_attempts ?? prefs.maxJobAttempts);
-
-  await db.execute(
-    `UPDATE processing_jobs
-     SET status = 'running', attempt_count = ?, started_at = COALESCE(started_at, CURRENT_TIMESTAMP), progress_percent = 5
-     WHERE id = ?`,
-    [attempt, item.jobId]
-  );
-
-  await db.execute(
-    `UPDATE documents SET status = 'Processing', processed_pages = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-    [item.documentId]
-  );
-
-  // Clear previous derived extraction records on reprocess
-  await db.execute('DELETE FROM document_pages WHERE document_id = ?', [item.documentId]);
-  await db.execute('DELETE FROM extracted_text WHERE document_id = ?', [item.documentId]);
-  await db.execute('DELETE FROM validation_errors WHERE document_id = ?', [item.documentId]);
-  await db.execute('DELETE FROM invoices WHERE document_id = ?', [item.documentId]);
-  await db.execute('DELETE FROM document_embeddings WHERE document_id = ?', [item.documentId]);
-
-  const ext = String(doc.file_extension).toLowerCase();
-  const storagePath = String(doc.storage_path);
-  const filename = String(doc.original_filename);
-
   const stageStart = Date.now();
+  let attempt = 1;
+  let maxAttempts = 3;
+
   try {
+    const prefs = await getAppPreferences();
+    const doc = await db.queryOne<Record<string, unknown>>(
+      'SELECT * FROM documents WHERE id = ?',
+      [item.documentId]
+    );
+
+    if (!doc) return;
+
+    const jobRow = await db.queryOne<{ attempt_count: number; max_attempts: number }>(
+      'SELECT attempt_count, max_attempts FROM processing_jobs WHERE id = ?',
+      [item.jobId]
+    );
+
+    attempt = Number(jobRow?.attempt_count ?? 0) + 1;
+    maxAttempts = Number(jobRow?.max_attempts ?? prefs.maxJobAttempts);
+
+    await db.execute(
+      `UPDATE processing_jobs
+       SET status = 'running', attempt_count = ?, started_at = COALESCE(started_at, CURRENT_TIMESTAMP), progress_percent = 5
+       WHERE id = ?`,
+      [attempt, item.jobId]
+    );
+
+    await db.execute(
+      `UPDATE documents SET status = 'Processing', processed_pages = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [item.documentId]
+    );
+
+    // Clear previous derived extraction records on reprocess
+    await db.execute('DELETE FROM document_pages WHERE document_id = ?', [item.documentId]);
+    await db.execute('DELETE FROM extracted_text WHERE document_id = ?', [item.documentId]);
+    await db.execute('DELETE FROM validation_errors WHERE document_id = ?', [item.documentId]);
+    await db.execute('DELETE FROM invoices WHERE document_id = ?', [item.documentId]);
+    await db.execute('DELETE FROM document_embeddings WHERE document_id = ?', [item.documentId]);
+
+    const ext = String(doc.file_extension).toLowerCase();
+    const storagePath = String(doc.storage_path);
+    const filename = String(doc.original_filename);
+
     await logStage(item.documentId, item.jobId, 'document_parsing', 'started', 0, { ext, attempt });
 
     const pageTexts: Array<{ pageNumber: number; text: string }> = [];
@@ -181,7 +214,7 @@ async function executeJob(item: QueuedJobItem): Promise<void> {
       if (pdfResult.totalPages === 0) {
         throw new Error('PDF contains 0 readable pages.');
       }
-    } else if (['.jpg', '.jpeg', '.png', '.tif', '.tiff'].includes(ext)) {
+    } else if (['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff'].includes(ext)) {
       let writeChain = Promise.resolve();
       const imgRes = await processImageFile(
         storagePath,

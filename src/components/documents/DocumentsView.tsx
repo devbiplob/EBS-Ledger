@@ -50,6 +50,15 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     void loadDocs();
   }, [statusFilter, extFilter]);
 
+  useEffect(() => {
+    const hasPending = docs.some((d) => ['Uploaded', 'Queued', 'Processing'].includes(d.status));
+    if (!hasPending) return;
+    const timer = setInterval(() => {
+      void loadDocs();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [docs, statusFilter, extFilter]);
+
   const handleReprocess = async (id: string) => {
     try {
       await api.reprocessDocument(id);

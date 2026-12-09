@@ -62,6 +62,30 @@ export const ExtractionView: React.FC<ExtractionViewProps> = ({
       .finally(() => setLoading(false));
   }, [selectedDocumentId]);
 
+  // Auto-refresh while document is still queued or processing in the background
+  useEffect(() => {
+    if (!selectedDocumentId || !detail) return;
+    const st = detail.document.status;
+    if (!['Uploaded', 'Queued', 'Processing'].includes(st)) return;
+
+    const timer = setInterval(() => {
+      api
+        .getDocumentResult(selectedDocumentId)
+        .then((res) => {
+          setDetail(res);
+          if (!['Uploaded', 'Queued', 'Processing'].includes(res.document.status)) {
+            api
+              .listDocuments()
+              .then((listRes) => setDocs(Array.isArray(listRes?.documents) ? listRes.documents : []))
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [selectedDocumentId, detail?.document.status]);
+
   const inv = detail?.invoice;
   const uncertainFields = Array.isArray(inv?.uncertain_fields) ? inv.uncertain_fields : [];
   const lineItems = Array.isArray(inv?.line_items) ? inv.line_items : [];
@@ -259,6 +283,10 @@ export const ExtractionView: React.FC<ExtractionViewProps> = ({
                 </div>
               </div>
             </>
+          ) : ['Uploaded', 'Queued', 'Processing'].includes(detail.document.status) ? (
+            <div className="bg-cyan-50 border border-cyan-200 rounded-lg p-6 text-xs text-cyan-900">
+              OCR text recognition and AI structured extraction are currently running in the background. This view refreshes automatically as soon as results are ready.
+            </div>
           ) : (
             <div className="bg-white border border-slate-200 rounded-lg p-6 text-xs text-slate-600">
               No structured invoice JSON has been extracted yet.

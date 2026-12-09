@@ -4,7 +4,7 @@ Enterprise platform for automated ingestion, OCR, Gemini structured extraction, 
 
 ## Key Capabilities
 
-- **Multi-Format Document Ingestion**: Supports `PDF`, `JPG`, `JPEG`, `PNG`, `TIFF` (multi-page), `XLSX`, `XLS` (multi-sheet), and `CSV` with drag-and-drop upload, magic-byte inspection, file size limits (100 MB), and SHA-256 deduplication.
+- **Multi-Format Document Ingestion**: Supports `PDF`, `JPG`, `JPEG`, `PNG`, `WEBP`, `TIFF` (multi-page), `XLSX`, `XLS` (multi-sheet), and `CSV` with drag-and-drop upload, magic-byte inspection, file size limits (100 MB), and SHA-256 deduplication.
 - **Memory-Safe Processing Pipelines**:
   - **Digital PDF**: Streaming page-by-page extraction via `pdfjs-dist` (`FileStreamRangeTransport` + `page.cleanup()`) to handle ~1,000-page PDFs without loading entire documents into RAM.
   - **Scanned PDF & Images**: `sharp` preprocessing (grayscale, EXIF auto-orient, normalization, denoising, sharpening, upscaling) + `tesseract.js` OCR with per-page confidence tracking.
@@ -19,7 +19,7 @@ Enterprise platform for automated ingestion, OCR, Gemini structured extraction, 
 
 ## Architecture Design Decision
 
-In the live runtime (`server.ts`), persistence uses an embedded 12-table normalized **SQLite** database (`node:sqlite` in WAL mode) alongside `pdfjs-dist`, `sharp`, `tesseract.js`, `xlsx`, and `csv-parse`, allowing the full-stack application to run self-contained on port `3000` without requiring external Python, PostgreSQL, or Redis daemons. Vector search runs cosine similarity over stored `gemini-embedding-2` vectors combined with parameterized SQL filters. For multi-node cloud deployments, `docker-compose.yml` provides the **PostgreSQL + pgvector + Redis** blueprint.
+In the live runtime (`server.ts`), persistence uses an async 12-table normalized database layer (`src/server/db/index.ts`) that connects to **PostgreSQL** (`pg` pool via `DATABASE_URL`, e.g., Neon Postgres) in production and falls back automatically to embedded **SQLite** (`node:sqlite` in WAL mode) for zero-setup local development and automated tests. Document processing combines `pdfjs-dist` (`FileStreamRangeTransport` for large ~1,000-page PDFs), `sharp` + `tesseract.js`, `xlsx`, and `csv-parse`, running directly inside Node.js on port `3000` without separate Python or Redis daemons. Vector search executes cosine similarity over stored `gemini-embedding-2` vectors combined with parameterized SQL filters. For multi-node self-hosted deployments, `docker-compose.yml` also provides a **PostgreSQL + pgvector + Redis** blueprint.
 
 ## Deliverables & Documentation
 
@@ -49,7 +49,7 @@ In the live runtime (`server.ts`), persistence uses an embedded 12-table normali
 - **Backend on Render (Web Service, Node 22+)**:
   - Build Command: `npm install && npm run build`
   - Start Command: `npm start`
-  - Environment Variables: `NODE_ENV=production`, `GEMINI_API_KEY`, `ADMIN_PASSCODE`, `SESSION_SECRET`, and `CORS_ORIGIN=https://<your-vercel-domain>` (or `https://*.vercel.app`).
+  - Environment Variables: `NODE_ENV=production`, `DATABASE_URL` (Neon/Postgres connection string), `GEMINI_API_KEY`, `ADMIN_PASSCODE`, `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD`, `SESSION_SECRET`, and `CORS_ORIGIN=https://<your-vercel-domain>` (or `https://*.vercel.app`).
 - **Frontend on Vercel**:
   - Framework Preset: `Vite` (`npm run build`, output `dist`)
   - Environment Variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
