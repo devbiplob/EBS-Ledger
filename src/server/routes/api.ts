@@ -262,6 +262,68 @@ apiRouter.post(
   })
 );
 
+apiRouter.get(
+  '/auth/users/:id/credentials',
+  requireAuth,
+  requireRole(['admin']),
+  asyncHandler(async (req: AuthRequest, res: Response) => {
+    const { id } = req.params;
+    const db = await getDb();
+    const target = await db.queryOne<{ id: string; email: string; password_hash: string }>(
+      'SELECT id, email, password_hash FROM users WHERE id = ?',
+      [id]
+    );
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    const demoEmail = process.env.DEMO_USER_EMAIL?.trim().toLowerCase();
+    const demoPassword = process.env.DEMO_USER_PASSWORD?.trim();
+    if (
+      demoEmail &&
+      demoPassword &&
+      target.email.toLowerCase() === demoEmail &&
+      verifyPassword(demoPassword, target.password_hash)
+    ) {
+      res.json({ revealable: true, email: target.email, password: demoPassword });
+      return;
+    }
+
+    res.json({ revealable: false, email: target.email, password: null });
+  })
+);
+
+apiRouter.patch(
+  '/auth/users/:id/password',
+  requireAuth,
+  requireRole(['admin']),
+  asyncHandler(async (req: AuthRequest, res: Response) => {
+    const { id } = req.params;
+    const { password } = req.body as { password?: string };
+    if (!password || password.length < 8) {
+      res.status(400).json({ error: 'Password must be at least 8 characters.' });
+      return;
+    }
+
+    const db = await getDb();
+    const target = await db.queryOne<{ id: string; email: string }>(
+      'SELECT id, email FROM users WHERE id = ?',
+      [id]
+    );
+    if (!target) {
+      res.status(404).json({ error: 'User not found.' });
+      return;
+    }
+
+    await db.execute('UPDATE users SET password_hash = ? WHERE id = ?', [
+      hashPassword(password),
+      id,
+    ]);
+    res.json({ updated: true, id: target.id, email: target.email });
+  })
+);
+
 apiRouter.delete(
   '/auth/users/:id',
   requireAuth,

@@ -100,6 +100,17 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  getUserCredentials: (id: string) =>
+    apiFetch<{ revealable: boolean; email: string; password: string | null }>(
+      `/api/auth/users/${id}/credentials`
+    ),
+
+  resetUserPassword: (id: string, password: string) =>
+    apiFetch<{ updated: boolean; id: string; email: string }>(`/api/auth/users/${id}/password`, {
+      method: 'PATCH',
+      body: JSON.stringify({ password }),
+    }),
+
   deleteUser: (id: string) =>
     apiFetch<{ deleted: boolean; id: string; email: string }>(`/api/auth/users/${id}`, {
       method: 'DELETE',

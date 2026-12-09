@@ -407,6 +407,22 @@ async function runSuite() {
         });
         assert.equal(createUserRes.status, 201);
         const createdUserJson = (await createUserRes.json()) as { user: { id: string } };
+        const credsRes = await fetch(`${base}/auth/users/${createdUserJson.user.id}/credentials`, {
+          headers: authHeaders,
+        });
+        assert.equal(credsRes.status, 200);
+        const resetPwRes = await fetch(`${base}/auth/users/${createdUserJson.user.id}/password`, {
+          method: 'PATCH',
+          headers: authHeaders,
+          body: JSON.stringify({ password: 'UpdatedPass456!' }),
+        });
+        assert.equal(resetPwRes.status, 200);
+        const reviewerLoginRes = await fetch(`${base}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'temp-reviewer@test.local', password: 'UpdatedPass456!' }),
+        });
+        assert.equal(reviewerLoginRes.status, 200);
         const delUserRes = await fetch(`${base}/auth/users/${createdUserJson.user.id}`, {
           method: 'DELETE',
           headers: authHeaders,
