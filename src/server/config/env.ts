@@ -23,6 +23,7 @@ export const ALLOWED_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
   '.png',
+  '.webp',
   '.tif',
   '.tiff',
   '.xlsx',

@@ -8,7 +8,7 @@ interface UploadViewProps {
   onInspectDocument: (documentId: string) => void;
 }
 
-const SUPPORTED_EXTS = ['.pdf', '.jpg', '.jpeg', '.png', '.tif', '.tiff', '.xlsx', '.xls', '.csv'];
+const SUPPORTED_EXTS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.xlsx', '.xls', '.csv'];
 
 export const UploadView: React.FC<UploadViewProps> = ({ onInspectDocument }) => {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -131,7 +131,7 @@ export const UploadView: React.FC<UploadViewProps> = ({ onInspectDocument }) => 
           Drag and drop documents here, or select files from disk
         </p>
         <p className="text-xs text-slate-500 mt-1">
-          Supported formats: PDF (including 1,000-page streaming), JPG, PNG, Multi-page TIFF, XLSX, XLS, CSV · Max 100 MB per file
+          Supported formats: PDF (including 1,000-page streaming), JPG, PNG, WEBP, Multi-page TIFF, XLSX, XLS, CSV · Max 100 MB per file
         </p>
 
         <input

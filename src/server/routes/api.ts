@@ -477,7 +477,12 @@ apiRouter.post(
       }
 
       const statusCode = accepted.length > 0 ? 202 : 400;
+      const rejectionSummary =
+        accepted.length === 0 && rejected.length > 0
+          ? rejected.map((r) => `${r.original_filename}: ${r.error}`).join(' | ')
+          : undefined;
       res.status(statusCode).json({
+        ...(rejectionSummary ? { error: rejectionSummary } : {}),
         accepted,
         rejected,
       });

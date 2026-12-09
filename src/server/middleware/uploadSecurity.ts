@@ -35,7 +35,7 @@ export const uploadMiddleware = multer({
     if (!ALLOWED_EXTENSIONS.has(ext)) {
       cb(
         new Error(
-          `Unsupported file type "${ext}". Allowed formats: PDF, JPG, JPEG, PNG, TIFF, XLSX, XLS, CSV.`
+          `Unsupported file type "${ext}". Allowed formats: PDF, JPG, JPEG, PNG, WEBP, TIFF, XLSX, XLS, CSV.`
         )
       );
       return;
@@ -64,6 +64,39 @@ export async function computeFileSha256(filePath: string): Promise<string> {
   });
 }
 
+function isSupportedRasterImageHeader(header: Buffer): boolean {
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  const isPng =
+    header.length >= 8 &&
+    header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  // JPEG: FF D8 FF
+  const isJpeg = header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  // TIFF: II*\0 or MM\0*
+  const isTiff =
+    header.length >= 4 &&
+    ((header[0] === 0x49 && header[1] === 0x49 && header[2] === 0x2a && header[3] === 0x00) ||
+      (header[0] === 0x4d && header[1] === 0x4d && header[2] === 0x00 && header[3] === 0x2a));
+  // WebP: RIFF....WEBP
+  const isWebp =
+    header.length >= 12 &&
+    header.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    header.subarray(8, 12).toString('ascii') === 'WEBP';
+  // GIF: GIF87a / GIF89a
+  const isGif =
+    header.length >= 6 &&
+    (header.subarray(0, 6).toString('ascii') === 'GIF87a' ||
+      header.subarray(0, 6).toString('ascii') === 'GIF89a');
+  // BMP: BM
+  const isBmp = header.length >= 2 && header[0] === 0x42 && header[1] === 0x4d;
+  // AVIF / HEIC: ....ftyp(avif|avis|heic|heix|mif1)
+  const isAvifHeic =
+    header.length >= 12 &&
+    header.subarray(4, 8).toString('ascii') === 'ftyp' &&
+    ['avif', 'avis', 'heic', 'heix', 'mif1'].includes(header.subarray(8, 12).toString('ascii'));
+
+  return isPng || isJpeg || isTiff || isWebp || isGif || isBmp || isAvifHeic;
+}
+
 export function verifyMagicBytes(filePath: string, ext: string): { valid: boolean; reason?: string } {
   const safePath = resolveSafeStoragePath(filePath);
   const fd = fs.openSync(safePath, 'r');
@@ -83,17 +116,12 @@ export function verifyMagicBytes(filePath: string, ext: string): { valid: boolea
       return { valid: true };
     }
 
-    if (ext === '.png') {
-      const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-      if (!header.subarray(0, 8).equals(pngSig)) {
-        return { valid: false, reason: 'File does not match PNG signature.' };
-      }
-      return { valid: true };
-    }
-
-    if (ext === '.jpg' || ext === '.jpeg') {
-      if (header[0] !== 0xff || header[1] !== 0xd8 || header[2] !== 0xff) {
-        return { valid: false, reason: 'File does not match JPEG signature.' };
+    if (ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp') {
+      if (!isSupportedRasterImageHeader(header)) {
+        return {
+          valid: false,
+          reason: `File "${ext}" does not contain a valid raster image signature (PNG, JPEG, WebP, TIFF, GIF, or BMP).`,
+        };
       }
       return { valid: true };
     }

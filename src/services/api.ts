@@ -141,7 +141,16 @@ export const api = {
           if (xhr.status >= 200 && xhr.status < 300) {
             resolve(parsed);
           } else {
-            reject(new Error(parsed.error || `Upload failed (${xhr.status})`));
+            const rejectedMsg =
+              Array.isArray(parsed.rejected) && parsed.rejected.length > 0
+                ? parsed.rejected
+                    .map((r: { original_filename?: string; error?: string }) =>
+                      r.original_filename && r.error ? `${r.original_filename}: ${r.error}` : r.error
+                    )
+                    .filter(Boolean)
+                    .join(' | ')
+                : '';
+            reject(new Error(parsed.error || rejectedMsg || `Upload failed (${xhr.status})`));
           }
         } catch {
           reject(new Error(`Upload failed (${xhr.status})`));
