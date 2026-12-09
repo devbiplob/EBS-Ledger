@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { ensureStorageDirectories } from './src/server/config/env.ts';
 import { getDb } from './src/server/db/index.ts';
+import { ensureEnvDemoReviewer } from './src/server/middleware/auth.ts';
 import { apiRouter } from './src/server/routes/api.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -11,6 +12,7 @@ const PORT = Number(process.env.PORT) || 3000;
 async function startServer() {
   ensureStorageDirectories();
   getDb();
+  ensureEnvDemoReviewer();
 
   const app = express();
   app.set('trust proxy', 1);

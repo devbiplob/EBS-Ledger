@@ -80,6 +80,29 @@ export function hasAnyAdminUser(): boolean {
   return row.count > 0;
 }
 
+export function ensureEnvDemoReviewer(): void {
+  const demoEmail = process.env.DEMO_USER_EMAIL?.trim().toLowerCase();
+  const demoPassword = process.env.DEMO_USER_PASSWORD?.trim();
+  if (!demoEmail || !demoEmail.includes('@') || !demoPassword || demoPassword.length < 8) {
+    return;
+  }
+
+  const db = getDb();
+  const existing = db
+    .prepare('SELECT id, role FROM users WHERE email = ?')
+    .get(demoEmail) as { id: string; role: UserRole } | undefined;
+
+  const passwordHash = hashPassword(demoPassword);
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO users (id, email, password_hash, full_name, role)
+       VALUES (?, ?, ?, ?, 'reviewer')`
+    ).run(crypto.randomUUID(), demoEmail, passwordHash, 'Client Reviewer');
+  } else if (existing.role === 'reviewer') {
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, existing.id);
+  }
+}
+
 export function requireAuth(req: AuthRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
