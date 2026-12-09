@@ -129,9 +129,9 @@ async function executeJob(item: QueuedJobItem): Promise<void> {
 
     await db.execute(
       `UPDATE processing_jobs
-       SET status = 'running', attempt_count = ?, started_at = COALESCE(started_at, CURRENT_TIMESTAMP), progress_percent = 5
+       SET status = 'running', attempt_count = ?, started_at = COALESCE(started_at, ?), progress_percent = 5
        WHERE id = ?`,
-      [attempt, item.jobId]
+      [attempt, new Date().toISOString(), item.jobId]
     );
 
     await db.execute(
@@ -503,8 +503,8 @@ async function executeJob(item: QueuedJobItem): Promise<void> {
 
     if (!isFatalConfigError && attempt < maxAttempts) {
       await db.execute(
-        `UPDATE processing_jobs SET status = 'retrying', error_message = ? WHERE id = ?`,
-        [errorMsg, item.jobId]
+        `UPDATE processing_jobs SET status = 'retrying', attempt_count = ?, error_message = ? WHERE id = ?`,
+        [attempt, errorMsg, item.jobId]
       );
 
       setTimeout(() => {
