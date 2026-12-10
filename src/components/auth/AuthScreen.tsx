@@ -14,6 +14,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [slowWake, setSlowWake] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const syncAuthStatus = async (retries = 2) => {
@@ -38,8 +39,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    setSlowWake(false);
+    const wakeTimer = window.setTimeout(() => setSlowWake(true), 3000);
     try {
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 4; attempt++) {
         try {
           const res = requiresBootstrap
             ? await api.bootstrapAdmin({ email, full_name: fullName, password })
@@ -56,7 +59,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             msg.includes('(504)') ||
             msg.toLowerCase().includes('failed to fetch') ||
             msg.toLowerCase().includes('network');
-          if (isTransientWake && attempt === 0) {
+          if (isTransientWake && attempt < 3) {
+            setSlowWake(true);
             await new Promise((r) => setTimeout(r, 5000));
             continue;
           }
@@ -66,6 +70,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
         }
       }
     } finally {
+      window.clearTimeout(wakeTimer);
+      setSlowWake(false);
       setSubmitting(false);
     }
   };
@@ -158,7 +164,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             >
               <span>
                 {submitting
-                  ? 'Authenticating...'
+                  ? slowWake
+                    ? 'Waking server, please wait...'
+                    : 'Authenticating...'
                   : requiresBootstrap
                   ? 'Claim Admin & Launch'
                   : 'Sign In'}
