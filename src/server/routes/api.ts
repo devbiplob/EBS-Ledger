@@ -48,6 +48,12 @@ function parseDbTimestampMs(raw: unknown): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+// 0. Lightweight Keep-Alive Ping (for uptime monitors / cold-start prevention)
+apiRouter.get('/ping', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ status: 'awake', timestamp: new Date().toISOString() });
+});
+
 // 1. Health Check
 apiRouter.get('/health', async (_req: Request, res: Response) => {
   try {

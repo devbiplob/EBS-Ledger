@@ -8,7 +8,6 @@ interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
-  const [loadingStatus, setLoadingStatus] = useState(true);
   const [requiresBootstrap, setRequiresBootstrap] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,14 +16,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const syncAuthStatus = async () => {
-    try {
-      const res = await api.getAuthStatus();
-      setRequiresBootstrap(res.requires_bootstrap);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach authentication service.');
-    } finally {
-      setLoadingStatus(false);
+  const syncAuthStatus = async (retries = 2) => {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const res = await api.getAuthStatus();
+        setRequiresBootstrap(res.requires_bootstrap);
+        return;
+      } catch {
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 4000));
+        }
+      }
     }
   };
 
@@ -37,16 +39,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
     setError(null);
     setSubmitting(true);
     try {
-      const res = requiresBootstrap
-        ? await api.bootstrapAdmin({ email, full_name: fullName, password })
-        : await api.login({ email, password });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = requiresBootstrap
+            ? await api.bootstrapAdmin({ email, full_name: fullName, password })
+            : await api.login({ email, password });
 
-      setAuthToken(res.token);
-      onAuthenticated(res.user);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      setError(msg);
-      await syncAuthStatus();
+          setAuthToken(res.token);
+          onAuthenticated(res.user);
+          return;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Authentication failed.';
+          const isTransientWake =
+            msg.includes('(502)') ||
+            msg.includes('(503)') ||
+            msg.includes('(504)') ||
+            msg.toLowerCase().includes('failed to fetch') ||
+            msg.toLowerCase().includes('network');
+          if (isTransientWake && attempt === 0) {
+            await new Promise((r) => setTimeout(r, 5000));
+            continue;
+          }
+          setError(msg);
+          await syncAuthStatus(0);
+          break;
+        }
+      }
     } finally {
       setSubmitting(false);
     }
@@ -65,10 +83,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
           </div>
         </div>
 
-        {loadingStatus ? (
-          <div className="py-8 text-sm text-slate-500">Checking workspace initialization...</div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
             <div className="pb-2 border-b border-slate-100">
               <h2 className="text-base font-semibold text-slate-900">
                 {requiresBootstrap ? 'Initialize Workspace Administrator' : 'Sign in to Workspace'}
@@ -151,7 +166,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-        )}
       </div>
     </div>
   );
